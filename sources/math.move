@@ -148,6 +148,59 @@ public fun ln1p_fp(x_wad: u128): u128 {
     wad_div(num, den)
 }
 
+
+/// Calculate LMSR marginal prices for YES and NO
+/// Returns (yes_price, no_price) scaled to 6 decimals (1_000_000 = $1.00 = 100%)
+/// P_yes = e^(q_yes/b) / (e^(q_yes/b) + e^(q_no/b))
+/// P_no = 1 - P_yes
+public fun get_marginal_prices(
+    q_yes: u64,
+    q_yes_virtual: u64,
+    q_no: u64,
+    q_no_virtual: u64,
+    b: u64
+): (u64, u64) {
+    let q_yes_total = (q_yes + q_yes_virtual as u128);
+    let q_no_total = (q_no + q_no_virtual as u128);
+    let b_u128 = (b as u128);
+    
+    // Calculate q/b in WAD
+    let x_wad = wad_div(q_yes_total, b_u128); // q_yes / b
+    let y_wad = wad_div(q_no_total, b_u128);  // q_no / b
+    
+    // For numerical stability, use: P_yes = 1 / (1 + e^((q_no - q_yes)/b))
+    // This avoids overflow from large exponentials
+    
+    // Calculate the difference
+    let (diff_wad, yes_is_larger) = if (x_wad >= y_wad) {
+        (x_wad - y_wad, true)
+    } else {
+        (y_wad - x_wad, false)
+    };
+    
+    // e^(-diff) where diff = |q_yes/b - q_no/b|
+    let exp_neg_diff = exp_neg_fp(diff_wad);
+    
+    // If yes_is_larger: P_yes = 1 / (1 + e^(-(x-y))) = 1 / (1 + e^(-diff))
+    // If no_is_larger:  P_yes = e^(-(y-x)) / (1 + e^(-(y-x))) = e^(-diff) / (1 + e^(-diff))
+    
+    let price_scale: u128 = 1_000_000; // 6 decimals
+    
+    let yes_price_wad = if (yes_is_larger) {
+        // P_yes = WAD / (WAD + exp_neg_diff)
+        wad_div(WAD, WAD + exp_neg_diff)
+    } else {
+        // P_yes = exp_neg_diff / (WAD + exp_neg_diff)
+        wad_div(exp_neg_diff, WAD + exp_neg_diff)
+    };
+    
+    // Scale from WAD to 6 decimals
+    let yes_price = ((yes_price_wad * price_scale) / WAD as u64);
+    let no_price = (price_scale as u64) - yes_price;
+    
+    (yes_price, no_price)
+}
+
 public fun greater_than_or_equal(a: &i64::I64, b: &i64::I64): bool {
     let a_neg = i64::get_is_negative(a);
     let b_neg = i64::get_is_negative(b);

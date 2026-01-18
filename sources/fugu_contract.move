@@ -711,6 +711,50 @@ public fun get_fee_percentage_denominator() : u64 {
 }
 
 
+/// Get current YES and NO prices for a market
+/// Returns (yes_price, no_price) scaled to 6 decimals
+/// Example: 150000 = $0.15 (15%), 850000 = $0.85 (85%)
+public fun get_prices(market: &Market): (u64, u64) {
+    math::get_marginal_prices(
+        market.yes_shares,
+        market.virtual_yes_shares,
+        market.no_shares,
+        market.virtual_no_shares,
+        market.b
+    )
+}
+
+
+/// Quote the cost to buy a specific amount of shares
+/// Returns the USDC cost (6 decimals)
+public fun quote_buy_cost(market: &Market, amount: u64, side: u8): u64 {
+    math::quote_buy(
+        market.yes_shares,
+        market.virtual_yes_shares,
+        market.no_shares,
+        market.virtual_no_shares,
+        market.b,
+        amount,
+        side
+    )
+}
+
+
+/// Quote the payout for selling a specific amount of shares
+/// Returns the USDC payout (6 decimals, before fees)
+public fun quote_sell_payout(market: &Market, amount: u64, side: u8): u64 {
+    math::quote_sell(
+        market.yes_shares,
+        market.virtual_yes_shares,
+        market.no_shares,
+        market.virtual_no_shares,
+        market.b,
+        amount,
+        side
+    )
+}
+
+
 /////////////////////////////////////////////////// PAUSE FUNCTIONS //////////////////////////////////////////////
 
 /// Pause all trading (buy/sell) - Admin only
